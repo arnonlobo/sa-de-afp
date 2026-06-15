@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#17695f">
+    <title>AFP CEFS - Saúde</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">AFP CEFS 2026</p>
+        <h1>Atendimentos</h1>
+      </div>
+      <button class="icon-btn" id="refreshBtn" title="Atualizar">↻</button>
+    </header>
+
+    <nav class="tabs" aria-label="Abas principais">
+      <button class="tab active" data-tab="registro">Registro</button>
+      <button class="tab" data-tab="consulta">Consulta</button>
+      <button class="tab" data-tab="resumo">Resumo</button>
+    </nav>
+
+    <main>
+      <section class="tab-panel active" id="tab-registro">
+        <div class="panel">
+          <label for="searchInput">Buscar por nome ou boné</label>
+          <div class="search-row">
+            <input id="searchInput" type="search" autocomplete="off" placeholder="Digite para localizar">
+            <button id="newMilitarBtn" type="button">Novo</button>
+          </div>
+          <div class="suggestions" id="suggestions"></div>
+        </div>
+
+        <form class="panel form-grid" id="militarForm">
+          <input type="hidden" id="militarId">
+          <label>Nome
+            <input id="nome" required>
+          </label>
+          <label>Boné
+            <input id="bone">
+          </label>
+          <label>Pelotão
+            <input id="pelotao">
+          </label>
+          <label>Comandante do pelotão
+            <input id="comandantePelotao">
+          </label>
+          <label class="wide">Observação do militar
+            <textarea id="militarObservacao" rows="2"></textarea>
+          </label>
+          <button class="primary wide" type="submit">Salvar dados do militar</button>
+        </form>
+
+        <form class="panel form-grid" id="atendimentoForm">
+          <h2 class="wide">Atendimento atual</h2>
+          <label class="wide">Sintoma / motivo
+            <textarea id="sintoma" rows="3" placeholder="Ex.: tontura, dor, queda, mal-estar"></textarea>
+          </label>
+          <label class="check wide">
+            <input id="foiHospital" type="checkbox">
+            Encaminhado ao hospital
+          </label>
+          <label class="wide">Nome do hospital
+            <input id="hospitalNome" placeholder="Ex.: HPM, UPA, João XXIII">
+          </label>
+          <label class="wide">Observação do atendimento
+            <textarea id="atendimentoObservacao" rows="2"></textarea>
+          </label>
+          <div class="actions wide">
+            <button class="primary" id="startBtn" type="button">Iniciar atendimento</button>
+            <button class="danger" id="closeBtn" type="button" disabled>Encerrar / retornar</button>
+          </div>
+          <p class="status wide" id="currentStatus">Selecione um militar para iniciar.</p>
+        </form>
+      </section>
+
+      <section class="tab-panel" id="tab-consulta">
+        <div class="panel filters">
+          <input id="filterQ" placeholder="Militar ou bone">
+          <input id="filterPelotao" placeholder="Pelotão">
+          <select id="filterStatus">
+            <option value="">Todos</option>
+            <option value="aberto">Abertos</option>
+            <option value="encerrado">Encerrados</option>
+          </select>
+          <select id="filterHospital">
+            <option value="">Hospital?</option>
+            <option value="sim">Sim</option>
+            <option value="nao">Não</option>
+          </select>
+          <input id="filterData" type="date">
+          <button id="clearFilters" type="button">Limpar</button>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Militar</th>
+                <th>Pelotão</th>
+                <th>Início</th>
+                <th>Fim</th>
+                <th>Tempo</th>
+                <th>Hospital</th>
+                <th>Sintoma</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="atendimentosTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-resumo">
+        <div class="summary-grid">
+          <div class="metric"><span>Militares atendidos</span><strong id="metricMilitares">0</strong></div>
+          <div class="metric"><span>Atendimentos</span><strong id="metricAtendimentos">0</strong></div>
+          <div class="metric"><span>Hospital</span><strong id="metricHospital">0</strong></div>
+          <div class="metric"><span>Em aberto</span><strong id="metricAbertos">0</strong></div>
+        </div>
+        <div class="panel">
+          <h2>Mensagem rápida</h2>
+          <textarea id="messageBox" rows="6" readonly></textarea>
+          <div class="actions">
+            <button class="primary" id="copyMessage" type="button">Copiar</button>
+            <button id="shareMessage" type="button">Compartilhar</button>
+          </div>
+        </div>
+        <div class="panel table-wrap">
+          <h2>Por pelotão</h2>
+          <table>
+            <thead>
+              <tr><th>Pelotão</th><th>Militares</th><th>Atendimentos</th><th>Hospital</th></tr>
+            </thead>
+            <tbody id="pelotaoTable"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="edit-dialog" id="editDialog">
+      <form id="editAtendimentoForm" class="form-grid">
+        <input type="hidden" id="editAtendimentoId">
+        <h2 class="wide">Editar atendimento</h2>
+        <p class="status wide" id="editMilitarNome"></p>
+        <label>Início
+          <input id="editInicio" type="datetime-local" required>
+        </label>
+        <label>Voltou / saiu do atendimento
+          <input id="editFim" type="datetime-local">
+        </label>
+        <label class="wide">Sintoma / motivo
+          <textarea id="editSintoma" rows="3"></textarea>
+        </label>
+        <label class="check wide">
+          <input id="editFoiHospital" type="checkbox">
+          Foi para hospital
+        </label>
+        <label class="wide">Nome do hospital
+          <input id="editHospitalNome" placeholder="Ex.: HPM, UPA, João XXIII">
+        </label>
+        <label class="wide">Observação
+          <textarea id="editObservacao" rows="2"></textarea>
+        </label>
+        <div class="actions wide">
+          <button class="primary" type="submit">Salvar edição</button>
+          <button id="cancelEdit" type="button">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>
