@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.log
+server.log
+server.err.log
+vps.txt

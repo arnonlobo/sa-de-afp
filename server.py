@@ -1,4 +1,6 @@
 import csv
+import base64
+import hmac
 import json
 import os
 import sqlite3
@@ -12,6 +14,8 @@ BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = Path(os.environ.get("AFP_DB_PATH", DATA_DIR / "afp_cefs.sqlite3"))
+AUTH_USER = os.environ.get("AFP_AUTH_USER", "admin")
+AUTH_PASSWORD = os.environ.get("AFP_AUTH_PASSWORD", "")
 
 
 def now_iso():
@@ -136,6 +140,26 @@ class AppHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(PUBLIC_DIR), **kwargs)
 
+    def is_authorized(self):
+        if not AUTH_PASSWORD:
+            return True
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Basic "):
+            return False
+        try:
+            decoded = base64.b64decode(header.split(" ", 1)[1]).decode("utf-8")
+            user, password = decoded.split(":", 1)
+        except Exception:
+            return False
+        return hmac.compare_digest(user, AUTH_USER) and hmac.compare_digest(password, AUTH_PASSWORD)
+
+    def require_auth(self):
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="AFP CEFS Saúde"')
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write("Autenticação necessária.".encode("utf-8"))
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
@@ -152,6 +176,8 @@ class AppHandler(SimpleHTTPRequestHandler):
         self.send_json({"error": message}, status)
 
     def do_GET(self):
+        if not self.is_authorized():
+            return self.require_auth()
         parsed = urlparse(self.path)
         if parsed.path.startswith("/api/"):
             return self.handle_api_get(parsed)
@@ -160,15 +186,27 @@ class AppHandler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if not self.is_authorized():
+            return self.require_auth()
         parsed = urlparse(self.path)
         if parsed.path.startswith("/api/"):
             return self.handle_api_post(parsed)
         return self.send_error_json("Rota não encontrada.", 404)
 
     def do_PUT(self):
+        if not self.is_authorized():
+            return self.require_auth()
         parsed = urlparse(self.path)
         if parsed.path.startswith("/api/"):
             return self.handle_api_put(parsed)
+        return self.send_error_json("Rota não encontrada.", 404)
+
+    def do_DELETE(self):
+        if not self.is_authorized():
+            return self.require_auth()
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            return self.handle_api_delete(parsed)
         return self.send_error_json("Rota não encontrada.", 404)
 
     def handle_api_get(self, parsed):
@@ -262,6 +300,19 @@ class AppHandler(SimpleHTTPRequestHandler):
             if parsed.path.endswith("/encerrar"):
                 return self.close_atendimento(atendimento_id)
             return self.update_atendimento(atendimento_id)
+        return self.send_error_json("Rota não encontrada.", 404)
+
+    def handle_api_delete(self, parsed):
+        if parsed.path.startswith("/api/atendimentos/"):
+            atendimento_id = parsed.path.split("/")[3]
+            with get_db() as db:
+                existing = db.execute(
+                    "SELECT id FROM atendimentos WHERE id = ?", (atendimento_id,)
+                ).fetchone()
+                if existing is None:
+                    return self.send_error_json("Atendimento não encontrado.", 404)
+                db.execute("DELETE FROM atendimentos WHERE id = ?", (atendimento_id,))
+            return self.send_json({"ok": True})
         return self.send_error_json("Rota não encontrada.", 404)
 
     def save_militar(self, militar_id):

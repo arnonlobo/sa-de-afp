@@ -220,13 +220,21 @@ async function loadAtendimentos() {
           <td>${minutesText(row.tempo_fora_minutos)}</td>
           <td>${row.foi_hospital ? escapeHtml(row.hospital_nome || "Sim") : "Não"}</td>
           <td>${escapeHtml(row.sintoma || "")}</td>
-          <td><button type="button" class="edit-row" data-id="${row.id}">Editar</button></td>
+          <td>
+            <div class="row-actions">
+              <button type="button" class="edit-row" data-id="${row.id}">Editar</button>
+              <button type="button" class="delete-row" data-id="${row.id}">Excluir</button>
+            </div>
+          </td>
         </tr>
       `
     )
     .join("");
   $$(".edit-row").forEach((button) => {
     button.addEventListener("click", () => openEditDialog(button.dataset.id));
+  });
+  $$(".delete-row").forEach((button) => {
+    button.addEventListener("click", () => deleteAtendimento(button.dataset.id));
   });
 }
 
@@ -306,6 +314,24 @@ async function saveEditedAtendimento(event) {
   toast("Atendimento editado.");
 }
 
+async function deleteAtendimento(id) {
+  const row = state.atendimentos.find((item) => String(item.id) === String(id));
+  const nome = row?.nome ? ` de ${row.nome}` : "";
+  if (!confirm(`Excluir este atendimento${nome}? Esta ação não pode ser desfeita.`)) {
+    return;
+  }
+  await api(`/api/atendimentos/${id}`, { method: "DELETE" });
+  if (state.currentAtendimento && String(state.currentAtendimento.id) === String(id)) {
+    state.currentAtendimento = null;
+    updateCurrentStatus();
+  }
+  const dialog = $("#editDialog");
+  if (dialog.open) dialog.close();
+  await loadAtendimentos();
+  await loadResumo();
+  toast("Atendimento excluído.");
+}
+
 async function copyMessage() {
   await navigator.clipboard.writeText($("#messageBox").value);
   toast("Mensagem copiada.");
@@ -362,6 +388,7 @@ function bindEvents() {
   $("#shareMessage").addEventListener("click", shareMessage);
   $("#editAtendimentoForm").addEventListener("submit", saveEditedAtendimento);
   $("#cancelEdit").addEventListener("click", () => $("#editDialog").close());
+  $("#deleteEdit").addEventListener("click", () => deleteAtendimento($("#editAtendimentoId").value));
 }
 
 if ("serviceWorker" in navigator) {

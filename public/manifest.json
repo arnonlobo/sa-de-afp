@@ -3,8 +3,8 @@
   "short_name": "AFP Saúde",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f7f6",
-  "theme_color": "#17695f",
+  "background_color": "#f3f0e6",
+  "theme_color": "#2b261d",
   "lang": "pt-BR",
   "icons": [
     {
